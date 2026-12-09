@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bảng Điểm Cầu Lông Chuẩn BWF</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Sân cầu lông chuẩn màu xanh BWF */
+        .badminton-court {
+            background: linear-gradient(135deg, #065f46 0%, #047857 50%, #065f46 100%);
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.6);
+        }
+        .court-line {
+            border-color: rgba(255, 255, 255, 0.92);
+        }
+        .court-net {
+            background: repeating-linear-gradient(
+                0deg,
+                #f8fafc,
+                #f8fafc 4px,
+                #334155 4px,
+                #334155 8px
+            );
+            box-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
+        }
+
+        /* Kéo thả cảm ứng mượt mà trên iPhone Safari */
+        .draggable-touch {
+            touch-action: none;
+            cursor: grab;
+        }
+        .draggable-touch:active {
+            cursor: grabbing;
+        }
+        .drop-zone-hover {
+            background-color: rgba(250, 204, 21, 0.38) !important;
+            box-shadow: inset 0 0 0 3px #facc15 !important;
+        }
+        .slot-selected-ring {
+            box-shadow: inset 0 0 0 3px #38bdf8;
+            background-color: rgba(56, 189, 248, 0.22);
+        }
+
+        /* Thẻ ghost bay theo ngón tay khi kéo */
+        #drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%) scale(1.08);
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.75), 0 0 0 2px #facc15;
+            transition: none;
+        }
+
+        /* Hiệu ứng nhịp đập cho ô giao cầu */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.65); }
+            50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+        }
+        .server-highlight {
+            animation: pulse-glow 1.8s infinite;
+        }
+
+        /* Hiệu ứng Toast thông báo */
+        @keyframes toast-pop {
+            0% { opacity: 0; transform: translate(-50%, -18px) scale(0.92); }
+            12% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            88% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
+        }
+        .toast-animate {
+            animation: toast-pop 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* TỰ ĐỘNG XOAY NGANG (LANDSCAPE) CHO MÀN HÌNH THI ĐẤU KHI ĐIỆN THOẠI ĐỂ DỌC */
+        #match-screen {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        @media screen and (orientation: portrait) {
+            #match-screen.active-match.force-landscape {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vh;
+                width: 100dvh;
+                height: 100vw;
+                transform: rotate(90deg) translateY(-100%);
+                transform-origin: top left;
+                z-index: 40;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Thẻ Ghost hiển thị khi kéo thả bằng tay/chuột -->
+    <div id="drag-ghost" class="hidden bg-amber-400 text-slate-950 font-black text-xs sm:text-sm px-3.5 py-2 rounded-xl"></div>
+
+    <!-- =====================================================================
+         MÀN HÌNH 1: CÀI ĐẶT TRẬN ĐẤU & KÉO THẢ ĐỘI HÌNH (SETUP SCREEN)
+    ====================================================================== -->
+    <div id="setup-screen" class="min-h-screen flex flex-col justify-center items-center p-3 sm:p-5 bg-slate-950">
+        <div class="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
+            
+            <!-- Tiêu đề -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center text-2xl font-black shadow-lg shadow-emerald-500/25">
+                        🏸
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-xl font-black text-white tracking-tight">CÀI ĐẶT TRẬN ĐẤU CẦU LÔNG</h1>
+                        <p class="text-[11px] sm:text-xs text-slate-400">Chuẩn BWF • Kéo thả VĐV trực tiếp vào ô Trái / Phải</p>
+                    </div>
+                </div>
+                <button id="btn-resume-match" onclick="enterMatchScreen(false)" class="hidden bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/40 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
+                    ▶ Tiếp tục trận đang đấu
+                </button>
+            </div>
+
+            <!-- Hàng 1: Thể thức & Điểm Set -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">1. Thể thức thi đấu</label>
+                    <div class="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-2xl border border-slate-800">
+                        <button type="button" id="setup-mode-doubles" onclick="setSetupMode('doubles')" class="py-2 rounded-xl font-extrabold text-xs sm:text-sm transition bg-emerald-500 text-slate-950 shadow cursor-pointer">
+                            👥 Đánh Đôi
+                        </button>
+                        <button type="button" id="setup-mode-singles" onclick="setSetupMode('singles')" class="py-2 rounded-xl font-extrabold text-xs sm:text-sm transition text-slate-400 hover:text-white cursor-pointer">
+                            👤 Đánh Đơn
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">2. Luật điểm mỗi Set</label>
+                    <select id="setup-target-points" class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-white font-bold text-xs sm:text-sm focus:outline-none focus:border-emerald-500">
+                        <option value="21" selected>21 điểm (Chuẩn BWF, tối đa 30)</option>
+                        <option value="31">31 điểm (16 điểm đổi sân, tối đa 35)</option>
+                        <option value="15">15 điểm (Tối đa 21)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Hàng 2: DANH SÁCH TÊN VĐV CỐ ĐỊNH (LƯU BỀN VỮNG + KÉO THẢ) -->
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-black uppercase tracking-wider text-emerald-400">📋 Danh sách VĐV cố định</span>
+                        <span class="text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                            Giữ & kéo thẻ vào sân
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="copyRosterShareLink()" title="Sao chép link kèm danh sách tên để lưu trên Safari / Google Sites" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            🔗 Lưu link tên
+                        </button>
+                        <button type="button" onclick="toggleBulkImport()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            📥 Nhập nhanh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Thanh thêm tên nhanh (hỗ trợ nhập nhiều tên cách nhau dấu phẩy) -->
+                <div class="flex gap-2">
+                    <input type="text" id="new-roster-name" onkeydown="if(event.key==='Enter'){event.preventDefault();addPlayerToRoster();}" placeholder="Nhập tên VĐV (hoặc nhiều tên cách nhau dấu phẩy)..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-semibold focus:outline-none focus:border-emerald-400">
+                    <button type="button" onclick="addPlayerToRoster()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer shrink-0">
+                        + Lưu tên
+                    </button>
+                </div>
+
+                <!-- Khung nhập/xuất danh sách văn bản dự phòng cho Google Sites iPhone -->
+                <div id="bulk-import-box" class="hidden bg-slate-900 border border-slate-700 rounded-xl p-2.5 space-y-2">
+                    <p class="text-[11px] text-slate-300">Danh sách tên dạng văn bản (bạn có thể copy cất đi hoặc dán vào để khôi phục ngay):</p>
+                    <textarea id="bulk-roster-text" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-400"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="applyBulkRoster()" class="bg-emerald-500 text-slate-950 px-3 py-1 rounded-lg text-xs font-black cursor-pointer">Cập nhật danh sách</button>
+                    </div>
+                </div>
+
+                <!-- Các thẻ tên VĐV có thể kéo thả hoặc chạm 1 lần -->
+                <div id="saved-players-chips" class="flex flex-wrap gap-2 pt-0.5"></div>
+                <p class="text-[11px] text-slate-400">
+                    💡 <strong>Cách xếp nhanh:</strong> Kéo thả trực tiếp thẻ tên vào bất kỳ ô nào trên sân bên dưới (hoặc chạm chọn ô trên sân rồi bấm vào tên).
+                </p>
+            </div>
+
+            <!-- Hàng 3: SƠ ĐỒ SÂN KÉO THẢ TRỰC QUAN & CHỌN ĐỘI GIAO CẦU -->
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-black uppercase tracking-wider text-amber-400">3. Sơ đồ vị trí xuất phát (0 - 0)</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btn-swap-left-players" onclick="swapPlayersInSide('left')" class="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            🔄 Đổi Trái Trên/Dưới
+                        </button>
+                        <button type="button" onclick="swapSetupTeams()" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            ⇄ Đổi Đội Trái ↔ Phải
+                        </button>
+                        <button type="button" id="btn-swap-right-players" onclick="swapPlayersInSide('right')" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            🔄 Đổi Phải Trên/Dưới
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Nhãn tiêu đề 2 bên sân + Radio chọn đội giao trước -->
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center justify-between bg-slate-900 border border-sky-500/40 px-3 py-2 rounded-xl cursor-pointer hover:border-sky-400 transition">
+                        <span id="setup-left-team-title" class="text-xs font-black text-sky-400">ĐỘI A (BÊN TRÁI)</span>
+                        <span class="flex items-center gap-1 text-[11px] font-bold text-slate-200">
+                            <input type="radio" name="setup-first-server" value="left" checked onchange="syncSetupPreview()" class="accent-emerald-500 w-4 h-4">
+                            Giao trước
+                        </span>
+                    </label>
+                    <label class="flex items-center justify-between bg-slate-900 border border-rose-500/40 px-3 py-2 rounded-xl cursor-pointer hover:border-rose-400 transition">
+                        <span id="setup-right-team-title" class="text-xs font-black text-rose-400">ĐỘI B (BÊN PHẢI)</span>
+                        <span class="flex items-center gap-1 text-[11px] font-bold text-slate-200">
+                            <input type="radio" name="setup-first-server" value="right" onchange="syncSetupPreview()" class="accent-emerald-500 w-4 h-4">
+                            Giao trước
+                        </span>
+                    </label>
+                </div>
+
+                <!-- SÂN CẦU LÔNG TƯƠNG TÁC (NHẬN KÉO THẢ TRỰC TIẾP VÀO TỪNG Ô) -->
+                <div class="relative w-full h-56 sm:h-64 badminton-court rounded-2xl border-2 border-white grid grid-cols-2 overflow-hidden">
+                    
+                    <!-- NỬA SÂN TRÁI -->
+                    <div class="grid grid-rows-2 border-r-2 border-dashed border-white/50 relative">
+                        <!-- Ô Trái Trên = Ô TRÁI (Lẻ) -->
+                        <div id="drop-slot-left-top" data-slot="left-top" onclick="selectSetupSlot('left-top')" class="setup-drop-zone border-b border-white/75 p-2 flex flex-col justify-between relative transition-all">
+                            <div class="flex items-center justify-between pointer-events-none">
+                                <span class="text-[10px] font-extrabold text-amber-200 bg-black/45 px-1.5 py-0.5 rounded">Ô TRÁI (Lẻ 1,3,5)</span>
+                                <span id="badge-role-left-top" class="text-[10px] font-black"></span>
+                            </div>
+                            <div id="card-slot-left-top" class="my-auto flex justify-center"></div>
+                        </div>
+
+                        <!-- Ô Trái Dưới = Ô PHẢI (Chẵn) -->
+                        <div id="drop-slot-left-bottom" data-slot="left-bottom" onclick="selectSetupSlot('left-bottom')" class="setup-drop-zone p-2 flex flex-col justify-between relative transition-all">
+                            <div class="flex items-center justify-between pointer-events-none">
+                                <span class="text-[10px] font-extrabold text-emerald-200 bg-black/45 px-1.5 py-0.5 rounded">Ô PHẢI (Chẵn 0,2,4)</span>
+                                <span id="badge-role-left-bottom" class="text-[10px] font-black"></span>
+                            </div>
+                            <div id="card-slot-left-bottom" class="my-auto flex justify-center"></div>
+                        </div>
+                    </div>
+
+                    <!-- LƯỚI GIỮA SÂN -->
+                    <div class="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-1.5 court-net z-10 pointer-events-none"></div>
+
+                    <!-- NỬA SÂN PHẢI -->
+                    <div class="grid grid-rows-2 relative">
+                        <!-- Ô Phải Trên = Ô PHẢI (Chẵn) -->
+                        <div id="drop-slot-right-top" data-slot="right-top" onclick="selectSetupSlot('right-top')" class="setup-drop-zone border-b border-white/75 p-2 flex flex-col justify-between relative transition-all">
+                            <div class="flex items-center justify-between pointer-events-none">
+                                <span id="badge-role-right-top" class="text-[10px] font-black"></span>
+                                <span class="text-[10px] font-extrabold text-emerald-200 bg-black/45 px-1.5 py-0.5 rounded">Ô PHẢI (Chẵn 0,2,4)</span>
+                            </div>
+                            <div id="card-slot-right-top" class="my-auto flex justify-center"></div>
+                        </div>
+
+                        <!-- Ô Phải Dưới = Ô TRÁI (Lẻ) -->
+                        <div id="drop-slot-right-bottom" data-slot="right-bottom" onclick="selectSetupSlot('right-bottom')" class="setup-drop-zone p-2 flex flex-col justify-between relative transition-all">
+                            <div class="flex items-center justify-between pointer-events-none">
+                                <span id="badge-role-right-bottom" class="text-[10px] font-black"></span>
+                                <span class="text-[10px] font-extrabold text-amber-200 bg-black/45 px-1.5 py-0.5 rounded">Ô TRÁI (Lẻ 1,3,5)</span>
+                            </div>
+                            <div id="card-slot-right-bottom" class="my-auto flex justify-center"></div>
+                        </div>
+                    </div>
+
+                    <!-- Mũi tên giao cầu chéo sân tại 0-0 -->
+                    <svg class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 1000 500" preserveAspectRatio="none">
+                        <defs>
+                            <marker id="mini-arrow" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="#facc15" />
+                            </marker>
+                        </defs>
+                        <line id="preview-serve-line" x1="250" y1="375" x2="750" y2="125" stroke="#facc15" stroke-width="5" stroke-dasharray="12,8" marker-end="url(#mini-arrow)" />
+                    </svg>
+                </div>
+
+                <!-- 4 ô gõ tên trực tiếp đồng bộ với sân (phòng trường hợp muốn gõ sửa nhanh) -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                    <div id="wrap-input-left-top">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Trái • Ô Trên (Lẻ)</label>
+                        <input type="text" id="input-left-top" onfocus="selectSetupSlot('left-top')" oninput="syncSetupPreview()" value="Lê Đức Phát" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-sky-400">
+                    </div>
+                    <div id="wrap-input-left-bottom">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Trái • Ô Dưới (Chẵn)</label>
+                        <input type="text" id="input-left-bottom" onfocus="selectSetupSlot('left-bottom')" oninput="syncSetupPreview()" value="Nguyễn Tiến Minh" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-sky-400">
+                    </div>
+                    <div id="wrap-input-right-top">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Phải • Ô Trên (Chẵn)</label>
+                        <input type="text" id="input-right-top" onfocus="selectSetupSlot('right-top')" oninput="syncSetupPreview()" value="Viktor Axelsen" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-400">
+                    </div>
+                    <div id="wrap-input-right-bottom">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Phải • Ô Dưới (Lẻ)</label>
+                        <input type="text" id="input-right-bottom" onfocus="selectSetupSlot('right-bottom')" oninput="syncSetupPreview()" value="Anders Antonsen" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-400">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút Bắt Đầu -->
+            <button type="button" onclick="startMatchFromSetup()" class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-black py-3.5 sm:py-4 rounded-2xl text-base sm:text-lg shadow-xl shadow-emerald-500/25 transition cursor-pointer flex items-center justify-center gap-2">
+                <span>🏸 BẮT ĐẦU TRẬN ĐẤU</span>
+            </button>
+        </div>
+    </div>
+
+
+    <!-- =====================================================================
+         MÀN HÌNH 2: MÀN HÌNH THI ĐẤU (MATCH SCREEN - TỰ ĐỘNG XOAY NGANG)
+    ====================================================================== -->
+    <div id="match-screen" class="hidden flex-col bg-slate-950 select-none relative force-landscape">
+        
+        <!-- Toast thông báo nổi bật -->
+        <div id="match-toast-container" class="pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-50 w-full max-w-md px-4 flex justify-center"></div>
+
+        <!-- Thanh điều khiển trọng tài gọn gàng trên cùng -->
+        <header class="h-12 sm:h-14 bg-slate-900 border-b border-slate-800 px-2.5 sm:px-4 flex items-center justify-between shrink-0 z-20">
+            <!-- Trái: Thông tin Set & Tỉ số các Set -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <span class="bg-emerald-500 text-slate-950 font-black text-xs px-2 py-1 rounded-lg uppercase">
+                    Set <span id="match-set-num">1</span>
+                </span>
+                <div id="match-sets-score" class="text-[11px] sm:text-xs font-bold text-slate-200 bg-slate-950 border border-slate-800 px-2 py-1 rounded-lg">
+                    A 0 - 0 B
+                </div>
+                <span id="match-rule-badge" class="hidden lg:inline-block text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2 py-1 rounded-lg">
+                    21đ (Max 30)
+                </span>
+            </div>
+
+            <!-- Giữa: Thông báo trạng thái -->
+            <div id="match-status-banner" class="hidden md:block text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-3 py-1 rounded-full truncate max-w-xs lg:max-w-md">
+                Sẵn sàng giao cầu!
+            </div>
+
+            <!-- Phải: Các nút chức năng trọng tài -->
+            <div class="flex items-center gap-1 sm:gap-1.5">
+                <button onclick="undoPoint()" id="btn-match-undo" disabled class="bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-white border border-slate-700 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer">
+                    <span>↩️</span> <span class="hidden sm:inline">Hoàn tác</span>
+                </button>
+                <button onclick="openLiveEditModal()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1 cursor-pointer">
+                    <span>✏️</span> <span>Sửa vị trí / Giao</span>
+                </button>
+                <button onclick="switchSidesInMatch()" title="Đổi bên sân" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer">
+                    <span>⇄</span> <span class="hidden sm:inline">Đổi sân</span>
+                </button>
+                <button onclick="togglePortraitRotation()" title="Bật/tắt tự xoay ngang" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer">
+                    🔄
+                </button>
+                <button onclick="returnToSetup()" title="Về cài đặt" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer">
+                    <span>⚙️</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Khu vực thi đấu chính: Bảng điểm Trái | Sân Cầu Lông | Bảng điểm Phải -->
+        <div class="flex-1 grid grid-cols-12 gap-2 sm:gap-3 p-2 sm:p-3 overflow-hidden">
+            
+            <!-- CỘT TRÁI (3 cột): Bảng điểm & Nút +1 lớn cho ĐỘI BÊN TRÁI -->
+            <div id="panel-left-team" class="col-span-3 bg-slate-900 border-2 border-slate-800 rounded-2xl p-2 sm:p-3.5 flex flex-col justify-between items-center text-center transition-all">
+                <div class="w-full">
+                    <div class="flex items-center justify-center gap-1.5 mb-0.5">
+                        <span id="dot-left-team" class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                        <span id="name-left-team" class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-sky-400 truncate">ĐỘI A</span>
+                    </div>
+                    <div id="players-left-team" class="text-xs sm:text-sm font-bold text-slate-200 line-clamp-2 leading-tight">
+                        VĐV 1 / VĐV 2
+                    </div>
+                </div>
+
+                <!-- Điểm số khổng lồ -->
+                <div id="score-left-team" class="text-6xl sm:text-8xl font-black text-white tabular-nums leading-none my-1">
+                    0
+                </div>
+
+                <!-- Badge giao cầu và nút +1 lớn -->
+                <div class="w-full space-y-1.5">
+                    <div id="serve-indicator-left" class="h-6 flex items-center justify-center">
+                        <span class="bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black px-2.5 py-0.5 rounded-full uppercase">
+                            🏸 Đang giao cầu
+                        </span>
+                    </div>
+                    <button onclick="scorePointForSide('left')" class="w-full bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-black py-3 sm:py-5 rounded-2xl text-xl sm:text-3xl shadow-lg shadow-sky-500/20 transition cursor-pointer">
+                        +1 ĐIỂM
+                    </button>
+                </div>
+            </div>
+
+            <!-- CỘT GIỮA (6 cột): SÂN CẦU LÔNG TRỰC QUAN 4 Ô (CHẠM VÀO Ô ĐỂ CHỈNH NHANH) -->
+            <div class="col-span-6 flex flex-col justify-center">
+                <div class="relative w-full h-full max-h-[82vh] badminton-court rounded-2xl border-4 border-white p-1.5 sm:p-2 grid grid-cols-2 overflow-hidden">
+                    
+                    <!-- NỬA SÂN BÊN TRÁI -->
+                    <div class="relative h-full border-r-2 border-dashed border-white/40 grid grid-rows-2">
+                        <div class="absolute right-[16%] top-0 bottom-0 w-0.5 bg-white/75 pointer-events-none"></div>
+                        <div class="absolute left-[7%] top-0 bottom-0 w-0.5 bg-white/55 pointer-events-none"></div>
+
+                        <!-- Ô TRÊN BÊN TRÁI = Ô TRÁI (LẺ) -->
+                        <div id="court-cell-left-top" onclick="openLiveEditModal()" class="border-b-2 court-line p-1.5 sm:p-2.5 flex flex-col justify-center items-center relative transition-colors cursor-pointer">
+                            <span class="absolute top-1 left-1.5 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-200 bg-black/35 px-1.5 py-0.5 rounded">
+                                Ô Trái (Lẻ)
+                            </span>
+                            <div id="slot-left-top" class="w-full flex justify-center items-center z-10"></div>
+                        </div>
+
+                        <!-- Ô DƯỚI BÊN TRÁI = Ô PHẢI (CHẴN) -->
+                        <div id="court-cell-left-bottom" onclick="openLiveEditModal()" class="p-1.5 sm:p-2.5 flex flex-col justify-center items-center relative transition-colors cursor-pointer">
+                            <span class="absolute bottom-1 left-1.5 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-emerald-200 bg-black/35 px-1.5 py-0.5 rounded">
+                                Ô Phải (Chẵn)
+                            </span>
+                            <div id="slot-left-bottom" class="w-full flex justify-center items-center z-10"></div>
+                        </div>
+                    </div>
+
+                    <!-- LƯỚI GIỮA SÂN (NET) -->
+                    <div class="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-2 court-net z-20 flex items-center justify-center pointer-events-none">
+                        <span class="bg-slate-950 text-white text-[8px] font-black px-1 py-1.5 rounded border border-slate-600">NET</span>
+                    </div>
+
+                    <!-- NỬA SÂN BÊN PHẢI -->
+                    <div class="relative h-full grid grid-rows-2">
+                        <div class="absolute left-[16%] top-0 bottom-0 w-0.5 bg-white/75 pointer-events-none"></div>
+                        <div class="absolute right-[7%] top-0 bottom-0 w-0.5 bg-white/55 pointer-events-none"></div>
+
+                        <!-- Ô TRÊN BÊN PHẢI = Ô PHẢI (CHẴN) -->
+                        <div id="court-cell-right-top" onclick="openLiveEditModal()" class="border-b-2 court-line p-1.5 sm:p-2.5 flex flex-col justify-center items-center relative transition-colors cursor-pointer">
+                            <span class="absolute top-1 right-1.5 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-emerald-200 bg-black/35 px-1.5 py-0.5 rounded">
+                                Ô Phải (Chẵn)
+                            </span>
+                            <div id="slot-right-top" class="w-full flex justify-center items-center z-10"></div>
+                        </div>
+
+                        <!-- Ô DƯỚI BÊN PHẢI = Ô TRÁI (LẺ) -->
+                        <div id="court-cell-right-bottom" onclick="openLiveEditModal()" class="p-1.5 sm:p-2.5 flex flex-col justify-center items-center relative transition-colors cursor-pointer">
+                            <span class="absolute bottom-1 right-1.5 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-amber-200 bg-black/35 px-1.5 py-0.5 rounded">
+                                Ô Trái (Lẻ)
+                            </span>
+                            <div id="slot-right-bottom" class="w-full flex justify-center items-center z-10"></div>
+                        </div>
+                    </div>
+
+                    <!-- MŨI TÊN CHÉO SÂN CHỈ HƯỚNG GIAO CẦU -->
+                    <svg class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 1000 500" preserveAspectRatio="none">
+                        <defs>
+                            <marker id="match-arrowhead" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="#facc15" />
+                            </marker>
+                        </defs>
+                        <line id="match-serve-arrow" x1="250" y1="375" x2="750" y2="125" stroke="#facc15" stroke-width="5" stroke-dasharray="14,10" marker-end="url(#match-arrowhead)" />
+                    </svg>
+
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI (3 cột): Bảng điểm & Nút +1 lớn cho ĐỘI BÊN PHẢI -->
+            <div id="panel-right-team" class="col-span-3 bg-slate-900 border-2 border-slate-800 rounded-2xl p-2 sm:p-3.5 flex flex-col justify-between items-center text-center transition-all">
+                <div class="w-full">
+                    <div class="flex items-center justify-center gap-1.5 mb-0.5">
+                        <span id="dot-right-team" class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+                        <span id="name-right-team" class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-rose-400 truncate">ĐỘI B</span>
+                    </div>
+                    <div id="players-right-team" class="text-xs sm:text-sm font-bold text-slate-200 line-clamp-2 leading-tight">
+                        VĐV 1 / VĐV 2
+                    </div>
+                </div>
+
+                <!-- Điểm số khổng lồ -->
+                <div id="score-right-team" class="text-6xl sm:text-8xl font-black text-white tabular-nums leading-none my-1">
+                    0
+                </div>
+
+                <!-- Badge giao cầu và nút +1 lớn -->
+                <div class="w-full space-y-1.5">
+                    <div id="serve-indicator-right" class="h-6 flex items-center justify-center">
+                        <span class="bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black px-2.5 py-0.5 rounded-full uppercase">
+                            🏸 Đang giao cầu
+                        </span>
+                    </div>
+                    <button onclick="scorePointForSide('right')" class="w-full bg-rose-500 hover:bg-rose-400 active:scale-95 text-white font-black py-3 sm:py-5 rounded-2xl text-xl sm:text-3xl shadow-lg shadow-rose-500/20 transition cursor-pointer">
+                        +1 ĐIỂM
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- =================================================================
+             MODAL CHỈNH SỬA VỊ TRÍ & NGƯỜI GIAO CẦU NGAY TRONG TRẬN ĐẤU
+             (Nằm bên trong match-screen để tự động xoay ngang đồng bộ)
+        ================================================================== -->
+        <div id="live-edit-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden items-center justify-center p-3">
+            <div class="bg-slate-900 border-2 border-amber-400/70 rounded-3xl max-w-xl w-full p-4 sm:p-5 shadow-2xl space-y-3.5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-white uppercase">✏️ Chỉnh sửa vị trí & Người giao cầu</h3>
+                        <p class="text-[11px] text-slate-400">Giữ nguyên điểm số hiện tại • Tự động cập nhật ô giao/đỡ hợp lệ</p>
+                    </div>
+                    <button onclick="closeLiveEditModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer">
+                        ✕ Đóng
+                    </button>
+                </div>
+
+                <!-- Hàng nút đổi nhanh vị trí -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="live-btn-swap-left" onclick="liveSwapSidePlayers('left')" class="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 py-2.5 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer">
+                        🔄 Đổi Trái<br><span class="text-[10px] font-normal">Ô Trên ↔ Dưới</span>
+                    </button>
+                    <button onclick="liveSwitchCourtSides()" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 py-2.5 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer">
+                        ⇄ Đổi bên sân<br><span class="text-[10px] font-normal">Đội Trái ↔ Phải</span>
+                    </button>
+                    <button id="live-btn-swap-right" onclick="liveSwapSidePlayers('right')" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 py-2.5 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer">
+                        🔄 Đổi Phải<br><span class="text-[10px] font-normal">Ô Trên ↔ Dưới</span>
+                    </button>
+                </div>
+
+                <!-- Chọn trực tiếp người đang cầm cầu giao trên sơ đồ mini -->
+                <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
+                        🏸 Chạm vào VĐV để chỉ định người cầm cầu giao:
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 bg-slate-950 p-2.5 rounded-2xl border border-slate-800">
+                        <!-- Nửa Trái -->
+                        <div class="space-y-1.5">
+                            <div id="live-left-team-header" class="text-[11px] font-black text-sky-400 text-center">ĐỘI A (BÊN TRÁI)</div>
+                            <button id="live-pick-left-top" onclick="liveSetServerByCell('left-top')" class="w-full p-2 rounded-xl border text-left transition cursor-pointer flex items-center justify-between">
+                                <span class="text-xs font-bold truncate" id="live-name-left-top">---</span>
+                                <span class="text-[10px] text-amber-300 shrink-0 ml-1">Ô Trái (Lẻ)</span>
+                            </button>
+                            <button id="live-pick-left-bottom" onclick="liveSetServerByCell('left-bottom')" class="w-full p-2 rounded-xl border text-left transition cursor-pointer flex items-center justify-between">
+                                <span class="text-xs font-bold truncate" id="live-name-left-bottom">---</span>
+                                <span class="text-[10px] text-emerald-300 shrink-0 ml-1">Ô Phải (Chẵn)</span>
+                            </button>
+                        </div>
+
+                        <!-- Nửa Phải -->
+                        <div class="space-y-1.5">
+                            <div id="live-right-team-header" class="text-[11px] font-black text-rose-400 text-center">ĐỘI B (BÊN PHẢI)</div>
+                            <button id="live-pick-right-top" onclick="liveSetServerByCell('right-top')" class="w-full p-2 rounded-xl border text-left transition cursor-pointer flex items-center justify-between">
+                                <span class="text-xs font-bold truncate" id="live-name-right-top">---</span>
+                                <span class="text-[10px] text-emerald-300 shrink-0 ml-1">Ô Phải (Chẵn)</span>
+                            </button>
+                            <button id="live-pick-right-bottom" onclick="liveSetServerByCell('right-bottom')" class="w-full p-2 rounded-xl border text-left transition cursor-pointer flex items-center justify-between">
+                                <span class="text-xs font-bold truncate" id="live-name-right-bottom">---</span>
+                                <span class="text-[10px] text-amber-300 shrink-0 ml-1">Ô Trái (Lẻ)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="closeLiveEditModal()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 rounded-xl text-xs sm:text-sm cursor-pointer">
+                    ✓ Xong & Quay lại trận đấu
+                </button>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             MODAL KẾT THÚC SET / TRẬN ĐẤU
+        ================================================================== -->
+        <div id="end-set-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+            <div class="bg-slate-900 border-2 border-emerald-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+                <div class="text-5xl mb-2">🏆</div>
+                <h2 id="end-title" class="text-2xl font-black text-white mb-1">KẾT THÚC SET 1</h2>
+                <p id="end-subtitle" class="text-emerald-400 font-bold text-base mb-3">Đội A thắng 21 - 18</p>
+                <p id="end-note" class="text-xs text-slate-400 mb-6">Hai đội sẽ đổi sân trước khi bắt đầu Set tiếp theo.</p>
+                <div class="flex gap-3">
+                    <button onclick="undoFromEndModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-3 rounded-xl text-sm cursor-pointer">
+                        ↩️ Hoàn tác
+                    </button>
+                    <button onclick="handleNextSet()" id="btn-confirm-next-set" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl text-sm cursor-pointer">
+                        Sang Set tiếp theo ➔
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * LOGIC VỊ TRÍ CHUẨN BWF (GÓC NHÌN TỪ TRÊN XUỐNG - TOP-DOWN VIEW):
+         * - Đội đứng NỬA SÂN TRÁI: Ô Trên = Ô TRÁI (Lẻ 1,3,5), Ô Dưới = Ô PHẢI (Chẵn 0,2,4).
+         * - Đội đứng NỬA SÂN PHẢI: Ô Trên = Ô PHẢI (Chẵn 0,2,4), Ô Dưới = Ô TRÁI (Lẻ 1,3,5).
+         */
+
+        let setupConfig = {
+            mode: 'doubles',         // 'doubles' | 'singles'
+            leftTeamId: 'A',         // 'A' hoặc 'B' đang đứng bên trái
+            selectedSlot: 'left-bottom' // Ô sân đang chọn để điền nhanh bằng 1 chạm
+        };
+
+        const SAVED_PLAYERS_KEY = 'badminton_saved_players_v2';
+        const DEFAULT_ROSTER = ['Nguyễn Tiến Minh', 'Lê Đức Phát', 'Nguyễn Thùy Linh', 'Viktor Axelsen', 'Anders Antonsen'];
+
+        const SLOT_TO_INPUT = {
+            'left-top': 'input-left-top',
+            'left-bottom': 'input-left-bottom',
+            'right-top': 'input-right-top',
+            'right-bottom': 'input-right-bottom'
+        };
+
+        // =====================================================================
+        // 1. LƯU TRỮ DANH SÁCH TÊN CỐ ĐỊNH BỀN VỮNG (LOCALSTORAGE + URL HASH)
+        // =====================================================================
+        function encodeRosterToHash(list) {
+            try {
+                const json = JSON.stringify(list);
+                const encoded = btoa(unescape(encodeURIComponent(json)));
+                if (history && history.replaceState) {
+                    history.replaceState(null, '', '#players=' + encoded);
+                } else {
+                    window.location.hash = 'players=' + encoded;
+                }
+            } catch (e) {}
+        }
+
+        function decodeRosterFromHash() {
+            try {
+                const hash = window.location.hash || '';
+                const match = hash.match(/players=([A-Za-z0-9+/=]+)/);
+                if (match && match[1]) {
+                    const json = decodeURIComponent(escape(atob(match[1])));
+                    const parsed = JSON.parse(json);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        function getSavedPlayers() {
+            // Ưu tiên đọc từ URL hash trước (giúp Google Sites iPhone giữ tên khi mở từ bookmark)
+            const fromHash = decodeRosterFromHash();
+            if (fromHash) {
+                try { localStorage.setItem(SAVED_PLAYERS_KEY, JSON.stringify(fromHash)); } catch (e) {}
+                return fromHash;
+            }
+            try {
+                const raw = localStorage.getItem(SAVED_PLAYERS_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch (e) {}
+            return [...DEFAULT_ROSTER];
+        }
+
+        function setSavedPlayers(list) {
+            const cleanList = [...new Set(list.map(s => s.trim()).filter(Boolean))];
+            try {
+                localStorage.setItem(SAVED_PLAYERS_KEY, JSON.stringify(cleanList));
+            } catch (e) {}
+            encodeRosterToHash(cleanList);
+            renderSavedPlayersUI();
+            const bulkArea = document.getElementById('bulk-roster-text');
+            if (bulkArea) bulkArea.value = cleanList.join(', ');
+        }
+
+        function isPlaceholderName(name) {
+            const clean = name.trim().toLowerCase();
+            if (!clean) return true;
+            return /^(người chơi|vđv|player)?\s*[ab][12]$/i.test(clean);
+        }
+
+        function addPlayerToRoster() {
+            const input = document.getElementById('new-roster-name');
+            const raw = input.value.trim();
+            if (!raw) {
+                input.focus();
+                return;
+            }
+            // Hỗ trợ nhập nhiều tên cùng lúc cách nhau bằng dấu phẩy hoặc xuống dòng
+            const newNames = raw.split(/[,;\n]+/).map(s => s.trim()).filter(s => s && !isPlaceholderName(s));
+            if (newNames.length === 0) return;
+
+            const current = getSavedPlayers();
+            newNames.reverse().forEach(name => {
+                const exists = current.some(item => item.toLowerCase() === name.toLowerCase());
+                if (!exists) current.unshift(name);
+            });
+            setSavedPlayers(current);
+            input.value = '';
+        }
+
+        function removePlayerFromRoster(index) {
+            const current = getSavedPlayers();
+            current.splice(index, 1);
+            setSavedPlayers(current);
+        }
+
+        function toggleBulkImport() {
+            const box = document.getElementById('bulk-import-box');
+            const area = document.getElementById('bulk-roster-text');
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) {
+                area.value = getSavedPlayers().join(', ');
+            }
+        }
+
+        function applyBulkRoster() {
+            const area = document.getElementById('bulk-roster-text');
+            const names = area.value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+            setSavedPlayers(names);
+            document.getElementById('bulk-import-box').classList.add('hidden');
+        }
+
+        function copyRosterShareLink() {
+            encodeRosterToHash(getSavedPlayers());
+            const url = window.location.href;
+            const tempInput = document.createElement('input');
+            tempInput.value = url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            const btn = event.currentTarget;
+            const oldText = btn.innerHTML;
+            btn.innerHTML = '✓ Đã chép link!';
+            setTimeout(() => { btn.innerHTML = oldText; }, 2200);
+        }
+
+        // =====================================================================
+        // 2. KÉO THẢ CẢM ỨNG (POINTER EVENTS) CHO IPHONE SAFARI & DESKTOP
+        // =====================================================================
+        let dragState = {
+            active: false,
+            playerName: '',
+            sourceSlot: null, // null nếu kéo từ danh sách, hoặc 'left-top' | 'left-bottom' | 'right-top' | 'right-bottom' nếu kéo từ sân
+            startX: 0,
+            startY: 0,
+            moved: false
+        };
+
+        function initDraggableElement(el, getPlayerName, sourceSlot) {
+            el.onpointerdown = function (e) {
+                if (e.button !== undefined && e.button !== 0) return;
+                const name = getPlayerName();
+                if (!name) return;
+
+                dragState = {
+                    active: true,
+                    playerName: name,
+                    sourceSlot: sourceSlot,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    moved: false
+                };
+
+                window.addEventListener('pointermove', onGlobalPointerMove, { passive: false });
+                window.addEventListener('pointerup', onGlobalPointerUp);
+                window.addEventListener('pointercancel', onGlobalPointerUp);
+            };
+        }
+
+        function onGlobalPointerMove(e) {
+            if (!dragState.active) return;
+            const dx = Math.abs(e.clientX - dragState.startX);
+            const dy = Math.abs(e.clientY - dragState.startY);
+
+            if (!dragState.moved && (dx > 6 || dy > 6)) {
+                dragState.moved = true;
+                const ghost = document.getElementById('drag-ghost');
+                ghost.textContent = '🏸 ' + dragState.playerName;
+                ghost.classList.remove('hidden');
+            }
+
+            if (dragState.moved) {
+                if (e.cancelable) e.preventDefault();
+                const ghost = document.getElementById('drag-ghost');
+                ghost.style.left = e.clientX + 'px';
+                ghost.style.top = e.clientY + 'px';
+
+                // Highlight ô sân bên dưới ngón tay
+                document.querySelectorAll('.setup-drop-zone').forEach(z => z.classList.remove('drop-zone-hover'));
+                const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+                const dropZone = targetEl ? targetEl.closest('.setup-drop-zone') : null;
+                if (dropZone && isSlotAllowedInCurrentMode(dropZone.dataset.slot)) {
+                    dropZone.classList.add('drop-zone-hover');
+                }
+            }
+        }
+
+        function onGlobalPointerUp(e) {
+            window.removeEventListener('pointermove', onGlobalPointerMove);
+            window.removeEventListener('pointerup', onGlobalPointerUp);
+            window.removeEventListener('pointercancel', onGlobalPointerUp);
+
+            const ghost = document.getElementById('drag-ghost');
+            ghost.classList.add('hidden');
+            document.querySelectorAll('.setup-drop-zone').forEach(z => z.classList.remove('drop-zone-hover'));
+
+            if (!dragState.active) return;
+
+            if (dragState.moved) {
+                const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+                const dropZone = targetEl ? targetEl.closest('.setup-drop-zone') : null;
+                if (dropZone && isSlotAllowedInCurrentMode(dropZone.dataset.slot)) {
+                    handleDropToSlot(dropZone.dataset.slot);
+                }
+            } else {
+                // Nếu chỉ chạm nhẹ (Tap) chứ không kéo:
+                if (!dragState.sourceSlot) {
+                    // Chạm vào thẻ tên trong danh sách -> điền vào ô sân đang chọn
+                    assignNameToSlot(setupConfig.selectedSlot, dragState.playerName, true);
+                } else {
+                    // Chạm vào thẻ trên sân -> chọn ô sân đó
+                    selectSetupSlot(dragState.sourceSlot);
+                }
+            }
+
+            dragState.active = false;
+        }
+
+        function isSlotAllowedInCurrentMode(slotId) {
+            if (setupConfig.mode === 'doubles') return true;
+            // Đánh đơn 0-0 chỉ dùng 2 ô Phải: left-bottom và right-top
+            return slotId === 'left-bottom' || slotId === 'right-top';
+        }
+
+        function handleDropToSlot(targetSlotId) {
+            const targetInput = document.getElementById(SLOT_TO_INPUT[targetSlotId]);
+            if (!targetInput) return;
+
+            if (dragState.sourceSlot && dragState.sourceSlot !== targetSlotId) {
+                // Kéo từ ô này sang ô khác trên sân -> HOÁN ĐỔI 2 VĐV (Trái <-> Phải hoặc Trên <-> Dưới)
+                const sourceInput = document.getElementById(SLOT_TO_INPUT[dragState.sourceSlot]);
+                const temp = targetInput.value;
+                targetInput.value = sourceInput.value;
+                sourceInput.value = temp;
+            } else {
+                // Kéo từ danh sách VĐV thả vào ô sân
+                targetInput.value = dragState.playerName;
+            }
+            selectSetupSlot(targetSlotId);
+            syncSetupPreview();
+        }
+
+        function selectSetupSlot(slotId) {
+            if (!isSlotAllowedInCurrentMode(slotId)) return;
+            setupConfig.selectedSlot = slotId;
+            document.querySelectorAll('.setup-drop-zone').forEach(z => z.classList.remove('slot-selected-ring'));
+            const activeZone = document.getElementById('drop-slot-' + slotId);
+            if (activeZone) activeZone.classList.add('slot-selected-ring');
+        }
+
+        function assignNameToSlot(slotId, name, autoAdvance) {
+            const validSlots = setupConfig.mode === 'doubles'
+                ? ['left-bottom', 'left-top', 'right-top', 'right-bottom']
+                : ['left-bottom', 'right-top'];
+            const targetSlot = validSlots.includes(slotId) ? slotId : validSlots[0];
+            const input = document.getElementById(SLOT_TO_INPUT[targetSlot]);
+            if (input) input.value = name;
+
+            if (autoAdvance) {
+                const nextIdx = (validSlots.indexOf(targetSlot) + 1) % validSlots.length;
+                selectSetupSlot(validSlots[nextIdx]);
+            }
+            syncSetupPreview();
+        }
+
+        function renderSavedPlayersUI() {
+            const list = getSavedPlayers();
+            const container = document.getElementById('saved-players-chips');
+            if (!container) return;
+
+            const activeInputs = setupConfig.mode === 'doubles'
+                ? ['input-left-bottom', 'input-left-top', 'input-right-top', 'input-right-bottom']
+                : ['input-left-bottom', 'input-right-top'];
+            const usedNames = activeInputs
+                .map(id => (document.getElementById(id)?.value || '').trim().toLowerCase())
+                .filter(Boolean);
+
+            container.innerHTML = '';
+            if (list.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-500 italic">Chưa có tên nào được lưu. Nhập tên ở trên rồi bấm "+ Lưu tên".</span>`;
+                return;
+            }
+
+            list.forEach((name, idx) => {
+                const isUsed = usedNames.includes(name.toLowerCase());
+                const chip = document.createElement('div');
+                chip.className = `inline-flex items-center rounded-xl border text-xs font-extrabold transition select-none ${
+                    isUsed
+                        ? 'bg-slate-900/70 border-slate-800 text-slate-400'
+                        : 'bg-slate-900 hover:bg-emerald-500/20 border-slate-700 hover:border-emerald-400 text-white shadow'
+                }`;
+
+                const dragHandle = document.createElement('span');
+                dragHandle.className = 'draggable-touch pl-2.5 pr-1.5 py-1.5 flex items-center gap-1.5';
+                dragHandle.innerHTML = `<span class="text-emerald-400">⠿</span><span>${name}</span>`;
+                initDraggableElement(dragHandle, () => name, null);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'pr-2.5 pl-1 py-1.5 text-slate-500 hover:text-rose-400 font-black cursor-pointer';
+                delBtn.textContent = '×';
+                delBtn.onclick = (ev) => {
+                    ev.stopPropagation();
+                    removePlayerFromRoster(idx);
+                };
+
+                chip.appendChild(dragHandle);
+                chip.appendChild(delBtn);
+                container.appendChild(chip);
+            });
+        }
+
+        // =====================================================================
+        // 3. CÀI ĐẶT SÂN MINI & ĐỒNG BỘ GIAO DIỆN
+        // =====================================================================
+        function setSetupMode(mode) {
+            setupConfig.mode = mode;
+            const btnDoubles = document.getElementById('setup-mode-doubles');
+            const btnSingles = document.getElementById('setup-mode-singles');
+
+            const btnSwapLeft = document.getElementById('btn-swap-left-players');
+            const btnSwapRight = document.getElementById('btn-swap-right-players');
+            const wrapLTop = document.getElementById('wrap-input-left-top');
+            const wrapRBot = document.getElementById('wrap-input-right-bottom');
+
+            if (mode === 'doubles') {
+                btnDoubles.className = 'py-2 rounded-xl font-extrabold text-xs sm:text-sm transition bg-emerald-500 text-slate-950 shadow cursor-pointer';
+                btnSingles.className = 'py-2 rounded-xl font-extrabold text-xs sm:text-sm transition text-slate-400 hover:text-white cursor-pointer';
+                btnSwapLeft.classList.remove('hidden');
+                btnSwapRight.classList.remove('hidden');
+                wrapLTop.classList.remove('opacity-35', 'pointer-events-none');
+                wrapRBot.classList.remove('opacity-35', 'pointer-events-none');
+            } else {
+                btnSingles.className = 'py-2 rounded-xl font-extrabold text-xs sm:text-sm transition bg-emerald-500 text-slate-950 shadow cursor-pointer';
+                btnDoubles.className = 'py-2 rounded-xl font-extrabold text-xs sm:text-sm transition text-slate-400 hover:text-white cursor-pointer';
+                btnSwapLeft.classList.add('hidden');
+                btnSwapRight.classList.add('hidden');
+                wrapLTop.classList.add('opacity-35', 'pointer-events-none');
+                wrapRBot.classList.add('opacity-35', 'pointer-events-none');
+            }
+            selectSetupSlot('left-bottom');
+            syncSetupPreview();
+        }
+
+        function swapPlayersInSide(side) {
+            if (side === 'left') {
+                const topInput = document.getElementById('input-left-top');
+                const botInput = document.getElementById('input-left-bottom');
+                const tmp = topInput.value;
+                topInput.value = botInput.value;
+                botInput.value = tmp;
+            } else {
+                const topInput = document.getElementById('input-right-top');
+                const botInput = document.getElementById('input-right-bottom');
+                const tmp = topInput.value;
+                topInput.value = botInput.value;
+                botInput.value = tmp;
+            }
+            syncSetupPreview();
+        }
+
+        function swapSetupTeams() {
+            setupConfig.leftTeamId = setupConfig.leftTeamId === 'A' ? 'B' : 'A';
+            const rightTeamId = setupConfig.leftTeamId === 'A' ? 'B' : 'A';
+
+            document.getElementById('setup-left-team-title').textContent = `ĐỘI ${setupConfig.leftTeamId} (BÊN TRÁI)`;
+            document.getElementById('setup-right-team-title').textContent = `ĐỘI ${rightTeamId} (BÊN PHẢI)`;
+
+            const oldLeftRight = document.getElementById('input-left-bottom').value;
+            const oldLeftLeft = document.getElementById('input-left-top').value;
+            const oldRightRight = document.getElementById('input-right-top').value;
+            const oldRightLeft = document.getElementById('input-right-bottom').value;
+
+            document.getElementById('input-left-bottom').value = oldRightRight;
+            document.getElementById('input-left-top').value = oldRightLeft;
+            document.getElementById('input-right-top').value = oldLeftRight;
+            document.getElementById('input-right-bottom').value = oldLeftLeft;
+
+            syncSetupPreview();
+        }
+
+        function renderSetupCardInSlot(slotId, name, teamId, isDisabled) {
+            const container = document.getElementById('card-slot-' + slotId);
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (isDisabled) {
+                container.innerHTML = `<span class="text-[11px] text-white/50 italic">Trống (0 điểm)</span>`;
+                return;
+            }
+
+            const borderCol = teamId === 'A' ? 'border-sky-400' : 'border-rose-400';
+            const card = document.createElement('div');
+            card.className = `draggable-touch bg-slate-950/90 border-2 ${borderCol} px-3 py-1.5 rounded-xl shadow-md flex items-center gap-1.5 max-w-[95%]`;
+            card.innerHTML = `<span class="text-slate-400 text-xs">⠿</span><span class="text-xs sm:text-sm font-extrabold text-white truncate">${name}</span>`;
+            initDraggableElement(card, () => name, slotId);
+            container.appendChild(card);
+        }
+
+        function syncSetupPreview() {
+            const leftId = setupConfig.leftTeamId;
+            const rightId = leftId === 'A' ? 'B' : 'A';
+
+            const lTop = document.getElementById('input-left-top').value.trim() || `VĐV ${leftId}2`;
+            const lBot = document.getElementById('input-left-bottom').value.trim() || `VĐV ${leftId}1`;
+            const rTop = document.getElementById('input-right-top').value.trim() || `VĐV ${rightId}1`;
+            const rBot = document.getElementById('input-right-bottom').value.trim() || `VĐV ${rightId}2`;
+
+            const firstSide = document.querySelector('input[name="setup-first-server"]:checked').value;
+
+            // Gắn badge Giao cầu / Đỡ cầu tại 0-0
+            document.getElementById('badge-role-left-top').textContent = '';
+            document.getElementById('badge-role-right-bottom').textContent = '';
+            document.getElementById('badge-role-left-bottom').innerHTML = firstSide === 'left'
+                ? '<span class="bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded">🏸 Giao</span>'
+                : '<span class="bg-cyan-400 text-slate-950 px-1.5 py-0.5 rounded">🛡️ Đỡ</span>';
+            document.getElementById('badge-role-right-top').innerHTML = firstSide === 'right'
+                ? '<span class="bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded">🏸 Giao</span>'
+                : '<span class="bg-cyan-400 text-slate-950 px-1.5 py-0.5 rounded">🛡️ Đỡ</span>';
+
+            renderSetupCardInSlot('left-top', lTop, leftId, setupConfig.mode === 'singles');
+            renderSetupCardInSlot('left-bottom', lBot, leftId, false);
+            renderSetupCardInSlot('right-top', rTop, rightId, false);
+            renderSetupCardInSlot('right-bottom', rBot, rightId, setupConfig.mode === 'singles');
+
+            const line = document.getElementById('preview-serve-line');
+            if (firstSide === 'left') {
+                line.setAttribute('x1', '260'); line.setAttribute('y1', '375');
+                line.setAttribute('x2', '740'); line.setAttribute('y2', '125');
+            } else {
+                line.setAttribute('x1', '740'); line.setAttribute('y1', '125');
+                line.setAttribute('x2', '260'); line.setAttribute('y2', '375');
+            }
+
+            renderSavedPlayersUI();
+        }
+
+        // =====================================================================
+        // 4. LOGIC TRẬN ĐẤU & CHỈNH SỬA TRỰC TIẾP TRONG TRẬN (LIVE EDIT)
+        // =====================================================================
+        let matchState = {
+            active: false,
+            mode: 'doubles',
+            targetPoints: 21,
+            maxPoints: 30,
+            currentSet: 1,
+            setsWon: { A: 0, B: 0 },
+            setHistory: [],
+            leftTeamId: 'A',
+            servingTeamId: 'A',
+            intervalSwitchedSet: false,
+            teams: {
+                A: { label: 'ĐỘI A', score: 0, rightCourtPlayer: '', leftCourtPlayer: '', singlesPlayer: '' },
+                B: { label: 'ĐỘI B', score: 0, rightCourtPlayer: '', leftCourtPlayer: '', singlesPlayer: '' }
+            },
+            history: []
+        };
+
+        function showMatchToast(message) {
+            const container = document.getElementById('match-toast-container');
+            if (!container) return;
+            container.innerHTML = '';
+            const toast = document.createElement('div');
+            toast.className = 'toast-animate bg-amber-400 text-slate-950 font-black text-xs sm:text-sm px-4 py-2 rounded-2xl shadow-2xl border-2 border-white flex items-center gap-2 text-center';
+            toast.innerHTML = `<span>⚡</span><span>${message}</span>`;
+            container.appendChild(toast);
+        }
+
+        function startMatchFromSetup() {
+            const target = parseInt(document.getElementById('setup-target-points').value, 10);
+            let maxPts = 30;
+            if (target === 15) maxPts = 21;
+            if (target === 31) maxPts = 35;
+
+            const leftId = setupConfig.leftTeamId;
+            const rightId = leftId === 'A' ? 'B' : 'A';
+
+            const rawLTop = document.getElementById('input-left-top').value.trim();
+            const rawLBot = document.getElementById('input-left-bottom').value.trim();
+            const rawRTop = document.getElementById('input-right-top').value.trim();
+            const rawRBot = document.getElementById('input-right-bottom').value.trim();
+
+            // Tự động lưu các tên hợp lệ vào danh sách cố định
+            const toSave = setupConfig.mode === 'doubles' ? [rawLBot, rawLTop, rawRTop, rawRBot] : [rawLBot, rawRTop];
+            const currentRoster = getSavedPlayers();
+            let rosterUpdated = false;
+            toSave.forEach(n => {
+                if (n && !isPlaceholderName(n) && !currentRoster.some(x => x.toLowerCase() === n.toLowerCase())) {
+                    currentRoster.unshift(n);
+                    rosterUpdated = true;
+                }
+            });
+            if (rosterUpdated) setSavedPlayers(currentRoster);
+
+            const lTop = rawLTop || `VĐV ${leftId}2`;
+            const lBot = rawLBot || `VĐV ${leftId}1`;
+            const rTop = rawRTop || `VĐV ${rightId}1`;
+            const rBot = rawRBot || `VĐV ${rightId}2`;
+
+            const firstServerSide = document.querySelector('input[name="setup-first-server"]:checked').value;
+            const firstServingTeamId = firstServerSide === 'left' ? leftId : rightId;
+
+            matchState = {
+                active: true,
+                mode: setupConfig.mode,
+                targetPoints: target,
+                maxPoints: maxPts,
+                currentSet: 1,
+                setsWon: { A: 0, B: 0 },
+                setHistory: [],
+                leftTeamId: leftId,
+                servingTeamId: firstServingTeamId,
+                intervalSwitchedSet: false,
+                teams: {
+                    [leftId]: {
+                        label: `ĐỘI ${leftId}`,
+                        score: 0,
+                        rightCourtPlayer: lBot,
+                        leftCourtPlayer: lTop,
+                        singlesPlayer: lBot
+                    },
+                    [rightId]: {
+                        label: `ĐỘI ${rightId}`,
+                        score: 0,
+                        rightCourtPlayer: rTop,
+                        leftCourtPlayer: rBot,
+                        singlesPlayer: rTop
+                    }
+                },
+                history: []
+            };
+
+            enterMatchScreen(true);
+        }
+
+        function enterMatchScreen(isNewMatch) {
+            document.getElementById('setup-screen').classList.add('hidden');
+            const matchScreen = document.getElementById('match-screen');
+            matchScreen.classList.remove('hidden');
+            matchScreen.classList.add('flex', 'active-match');
+
+            try {
+                if (document.documentElement.requestFullscreen && window.innerWidth < 900) {
+                    document.documentElement.requestFullscreen().then(() => {
+                        if (screen.orientation && screen.orientation.lock) {
+                            screen.orientation.lock('landscape').catch(() => {});
+                        }
+                    }).catch(() => {});
+                }
+            } catch (e) {}
+
+            renderMatchUI(isNewMatch ? 'Bắt đầu Set 1! Giao cầu từ Ô Phải (0 điểm).' : 'Tiếp tục trận đấu.');
+        }
+
+        function togglePortraitRotation() {
+            const matchScreen = document.getElementById('match-screen');
+            matchScreen.classList.toggle('force-landscape');
+        }
+
+        function returnToSetup() {
+            document.getElementById('match-screen').classList.add('hidden');
+            document.getElementById('match-screen').classList.remove('flex', 'active-match');
+            document.getElementById('setup-screen').classList.remove('hidden');
+
+            if (matchState.active) {
+                document.getElementById('btn-resume-match').classList.remove('hidden');
+            }
+            try {
+                if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+            } catch (e) {}
+        }
+
+        function saveSnapshot() {
+            matchState.history.push(JSON.parse(JSON.stringify({
+                currentSet: matchState.currentSet,
+                setsWon: matchState.setsWon,
+                setHistory: matchState.setHistory,
+                leftTeamId: matchState.leftTeamId,
+                servingTeamId: matchState.servingTeamId,
+                intervalSwitchedSet: matchState.intervalSwitchedSet,
+                teams: matchState.teams
+            })));
+        }
+
+        function undoPoint() {
+            if (matchState.history.length === 0) return;
+            const prev = matchState.history.pop();
+            Object.assign(matchState, prev);
+            renderMatchUI('Đã hoàn tác thao tác vừa rồi.');
+        }
+
+        function scorePointForSide(side) {
+            if (!matchState.active) return;
+            saveSnapshot();
+
+            const leftId = matchState.leftTeamId;
+            const rightId = leftId === 'A' ? 'B' : 'A';
+            const scoringTeamId = side === 'left' ? leftId : rightId;
+
+            const prevServingTeamId = matchState.servingTeamId;
+            const scoringTeam = matchState.teams[scoringTeamId];
+            scoringTeam.score += 1;
+
+            let statusMsg = '';
+
+            if (matchState.mode === 'singles') {
+                matchState.servingTeamId = scoringTeamId;
+                const boxType = scoringTeam.score % 2 === 0 ? 'Ô Phải (Chẵn)' : 'Ô Trái (Lẻ)';
+                statusMsg = `${scoringTeam.singlesPlayer} ghi điểm • Giao từ ${boxType}`;
+            } else {
+                if (scoringTeamId === prevServingTeamId) {
+                    const temp = scoringTeam.rightCourtPlayer;
+                    scoringTeam.rightCourtPlayer = scoringTeam.leftCourtPlayer;
+                    scoringTeam.leftCourtPlayer = temp;
+
+                    const srvInfo = getCurrentServeDetails();
+                    statusMsg = `Đội ${scoringTeamId} ăn điểm & đổi chỗ! ${srvInfo.serverName} tiếp tục giao`;
+                } else {
+                    matchState.servingTeamId = scoringTeamId;
+                    const srvInfo = getCurrentServeDetails();
+                    statusMsg = `Đổi giao cầu (Giữ vị trí)! ${srvInfo.serverName} giao cầu`;
+                }
+            }
+
+            // Tự động đổi sân ở 16 điểm (Set 31) hoặc 11 điểm (Set 3 của 21đ)
+            if (!matchState.intervalSwitchedSet) {
+                if (matchState.targetPoints === 31 && scoringTeam.score === 16) {
+                    matchState.intervalSwitchedSet = true;
+                    matchState.leftTeamId = matchState.leftTeamId === 'A' ? 'B' : 'A';
+                    statusMsg = `Đã chạm 16 điểm (Set 31) - Tự động đổi bên sân!`;
+                    showMatchToast(statusMsg);
+                } else if (matchState.targetPoints !== 31 && matchState.currentSet === 3) {
+                    const halfPts = Math.ceil(matchState.targetPoints / 2);
+                    if (scoringTeam.score === halfPts) {
+                        matchState.intervalSwitchedSet = true;
+                        matchState.leftTeamId = matchState.leftTeamId === 'A' ? 'B' : 'A';
+                        statusMsg = `Đã chạm ${halfPts} điểm (Set 3) - Tự động đổi bên sân!`;
+                        showMatchToast(statusMsg);
+                    }
+                }
+            }
+
+            renderMatchUI(statusMsg);
+            checkSetFinished();
+        }
+
+        function switchSidesInMatch() {
+            saveSnapshot();
+            matchState.leftTeamId = matchState.leftTeamId === 'A' ? 'B' : 'A';
+            renderMatchUI('Hai đội đã đổi bên sân.');
+        }
+
+        // =====================================================================
+        // 5. MODAL CHỈNH SỬA TRỰC TIẾP VỊ TRÍ & NGƯỜI GIAO CẦU TRONG TRẬN
+        // =====================================================================
+        function openLiveEditModal() {
+            renderLiveEditModal();
+            const modal = document.getElementById('live-edit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLiveEditModal() {
+            const modal = document.getElementById('live-edit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function liveSwapSidePlayers(side) {
+            if (matchState.mode === 'singles') return;
+            saveSnapshot();
+            const leftId = matchState.leftTeamId;
+            const rightId = leftId === 'A' ? 'B' : 'A';
+            const teamId = side === 'left' ? leftId : rightId;
+            const team = matchState.teams[teamId];
+
+            const tmp = team.rightCourtPlayer;
+            team.rightCourtPlayer = team.leftCourtPlayer;
+            team.leftCourtPlayer = tmp;
+
+            renderMatchUI(`Đã đổi vị trí Trên/Dưới của Đội ${teamId}.`);
+            renderLiveEditModal();
+        }
+
+        function liveSwitchCourtSides() {
+            saveSnapshot();
+            matchState.leftTeamId = matchState.leftTeamId === 'A' ? 'B' : 'A';
+            renderMatchUI('Đã đổi bên sân hai đội.');
+            renderLiveEditModal();
+        }
+
+        function liveSetServerByCell(cellId) {
+            saveSnapshot();
+            const leftId = matchState.leftTeamId;
+            const rightId = leftId === 'A' ? 'B' : 'A';
+
+            const targetTeamId = cellId.startsWith('left') ? leftId : rightId;
+            const targetTeam = matchState.teams[targetTeamId];
+            matchState.servingTeamId = targetTeamId;
+
+            if (matchState.mode === 'doubles') {
+                // Xác định ô giao cầu hợp lệ theo điểm chẵn/lẻ hiện tại của đội đó
+                const requiredCourt = targetTeam.score % 2 === 0 ? 'right' : 'left';
+                const clickedCourt = (cellId === 'left-bottom' || cellId === 'right-top') ? 'right' : 'left';
+
+                // Nếu người dùng bấm chọn đúng VĐV đang đứng ở ô còn lại, tự động hoán đổi vị trí để VĐV đó đứng đúng ô giao hợp lệ theo điểm số!
+                if (clickedCourt !== requiredCourt) {
+                    const tmp = targetTeam.rightCourtPlayer;
+                    targetTeam.rightCourtPlayer = targetTeam.leftCourtPlayer;
+                    targetTeam.leftCourtPlayer = tmp;
+                }
+            }
+
+            const srv = getCurrentServeDetails();
+            renderMatchUI(`Đã chỉnh quyền giao cầu: ${srv.serverName} (Đội ${targetTeamId}).`);
+            renderLiveEditModal();
+        }
+
+        function renderLiveEditModal() {
+            const leftId = matchState.leftTeamId;
+            const rightId = leftId === 'A' ? 'B' : 'A';
+            const leftTeam = matchState.teams[leftId];
+            const rightTeam = matchState.teams[rightId];
+            const srv = getCurrentServeDetails();
+
+            document.getElementById('live-left-team-header').textContent = `ĐỘI ${leftId} (${leftTeam.score}đ - BÊN TRÁI)`;
+            document.getElementById('live-right-team-header').textContent = `ĐỘI ${rightId} (${rightTeam.score}đ - BÊN PHẢI)`;
+
+            const btnSwapL = document.getElementById('live-btn-swap-left');
+            const btnSwapR = document.getElementById('live-btn-swap-right');
+            if (matchState.mode === 'singles') {
+                btnSwapL.classList.add('opacity-35', 'pointer-events-none');
+                btnSwapR.classList.add('opacity-35', 'pointer-events-none');
+            } else {
+                btnSwapL.classList.remove('opacity-35', 'pointer-events-none');
+                btnSwapR.classList.remove('opacity-35', 'pointer-events-none');
+            }
+
+            const cells = {
+                'left-top': {
+                    name: matchState.mode === 'doubles' ? leftTeam.leftCourtPlayer : leftTeam.singlesPlayer,
+                    isServing: srv.srvTeamId === leftId && (matchState.mode === 'singles' || srv.serviceCourt === 'left')
+                },
+                'left-bottom': {
+                    name: matchState.mode === 'doubles' ? leftTeam.rightCourtPlayer : leftTeam.singlesPlayer,
+                    isServing: srv.srvTeamId === leftId && (matchState.mode === 'singles' || srv.serviceCourt === 'right')
+                },
+                'right-top': {
+                    name: matchState.mode === 'doubles' ? rightTeam.rightCourtPlayer : rightTeam.singlesPlayer,
+                    isServing: srv.srvTeamId === rightId && (matchState.mode === 'singles' || srv.serviceCourt === 'right')
+                },
+                'right-bottom': {
+                    name: matchState.mode === 'doubles' ? rightTeam.leftCourtPlayer : rightTeam.singlesPlayer,
+                    isServing: srv.srvTeamId === rightId && (matchState.mode === 'singles' || srv.serviceCourt === 'left')
+                }
+            };
+
+            Object.keys(cells).forEach(cid => {
+                const btn = document.getElementById('live-pick-' + cid);
+                const nameEl = document.getElementById('live-name-' + cid);
+                const info = cells[cid];
+
+                if (matchState.mode === 'singles' && (cid === 'left-top' || cid === 'right-bottom')) {
+                    btn.classList.add('hidden');
+                    return;
+                }
+                btn.classList.remove('hidden');
+
+                nameEl.textContent = (info.isServing ? '🏸 ' : '') + info.name;
+                btn.className = info.isServing
+                    ? 'w-full p-2 rounded-xl border-2 border-amber-400 bg-amber-400/20 text-white text-left transition cursor-pointer flex items-center justify-between'
+                    : 'w-full p-2 rounded-xl border border-slate-700 bg-slate-900 hover:border-slate-500 text-slate-200 text-left transition cursor-pointer flex items-center justify-between';
+            });
+        }
+
+        function getCurrentServeDetails() {
+            const srvTeamId = matchState.servingTeamId;
+            const rcvTeamId = srvTeamId === 'A' ? 'B' : 'A';
+            const srvTeam = matchState.teams[srvTeamId];
+            const rcvTeam = matchState.teams[rcvTeamId];
+
+            const isEven = srvTeam.score % 2 === 0;
+            const serviceCourt = isEven ? 'right' : 'left';
+
+            let serverName = '';
+            let receiverName = '';
+
+            if (matchState.mode === 'singles') {
+                serverName = srvTeam.singlesPlayer;
+                receiverName = rcvTeam.singlesPlayer;
+            } else {
+                serverName = serviceCourt === 'right' ? srvTeam.rightCourtPlayer : srvTeam.leftCourtPlayer;
+                receiverName = serviceCourt === 'right' ? rcvTeam.rightCourtPlayer : rcvTeam.leftCourtPlayer;
+            }
+
+            return { srvTeamId, rcvTeamId, serviceCourt, serverName, receiverName };
+        }
+
+        function renderMatchUI(bannerText) {
+            if (bannerText) {
+                document.getElementById('match-status-banner').textContent = bannerText;
+            }
+
+            document.getElementById('match-set-num').textContent = matchState.currentSet;
+            const histStr = matchState.setHistory.map(s => `(${s.scoreA}-${s.scoreB})`).join(' ');
+            document.getElementById('match-sets-score').textContent = `A ${matchState.setsWon.A} - ${matchState.setsWon.B} B ${histStr}`;
+            document.getElementById('btn-match-undo').disabled = matchState.history.length === 0;
+
+            const ruleBadge = document.getElementById('match-rule-badge');
+            if (matchState.targetPoints === 31) {
+                ruleBadge.textContent = '31đ (16đ đổi sân • Max 35)';
+            } else if (matchState.targetPoints === 15) {
+                ruleBadge.textContent = '15đ (Max 21)';
+            } else {
+                ruleBadge.textContent = '21đ BWF (Max 30)';
+            }
+
+            const leftId = matchState.leftTeamId;
+            const rightId = leftId === 'A' ? 'B' : 'A';
+            const leftTeam = matchState.teams[leftId];
+            const rightTeam = matchState.teams[rightId];
+
+            document.getElementById('name-left-team').textContent = leftTeam.label;
+            document.getElementById('name-right-team').textContent = rightTeam.label;
+
+            document.getElementById('players-left-team').textContent = matchState.mode === 'singles'
+                ? leftTeam.singlesPlayer
+                : `${leftTeam.rightCourtPlayer} & ${leftTeam.leftCourtPlayer}`;
+
+            document.getElementById('players-right-team').textContent = matchState.mode === 'singles'
+                ? rightTeam.singlesPlayer
+                : `${rightTeam.rightCourtPlayer} & ${rightTeam.leftCourtPlayer}`;
+
+            document.getElementById('score-left-team').textContent = leftTeam.score;
+            document.getElementById('score-right-team').textContent = rightTeam.score;
+
+            document.getElementById('dot-left-team').className = `w-2.5 h-2.5 rounded-full ${leftId === 'A' ? 'bg-sky-400' : 'bg-rose-400'}`;
+            document.getElementById('name-left-team').className = `text-[11px] sm:text-xs font-black uppercase tracking-wider truncate ${leftId === 'A' ? 'text-sky-400' : 'text-rose-400'}`;
+
+            document.getElementById('dot-right-team').className = `w-2.5 h-2.5 rounded-full ${rightId === 'A' ? 'bg-sky-400' : 'bg-rose-400'}`;
+            document.getElementById('name-right-team').className = `text-[11px] sm:text-xs font-black uppercase tracking-wider truncate ${rightId === 'A' ? 'text-sky-400' : 'text-rose-400'}`;
+
+            const panelLeft = document.getElementById('panel-left-team');
+            const panelRight = document.getElementById('panel-right-team');
+            const indLeft = document.getElementById('serve-indicator-left');
+            const indRight = document.getElementById('serve-indicator-right');
+
+            if (matchState.servingTeamId === leftId) {
+                panelLeft.classList.add('border-amber-400');
+                panelLeft.classList.remove('border-slate-800');
+                panelRight.classList.remove('border-amber-400');
+                panelRight.classList.add('border-slate-800');
+                indLeft.classList.remove('invisible');
+                indRight.classList.add('invisible');
+            } else {
+                panelRight.classList.add('border-amber-400');
+                panelRight.classList.remove('border-slate-800');
+                panelLeft.classList.remove('border-amber-400');
+                panelLeft.classList.add('border-slate-800');
+                indRight.classList.remove('invisible');
+                indLeft.classList.add('invisible');
+            }
+
+            const srv = getCurrentServeDetails();
+            let cellPlayers = { 'left-top': null, 'left-bottom': null, 'right-top': null, 'right-bottom': null };
+
+            if (matchState.mode === 'doubles') {
+                cellPlayers['left-top'] = { name: leftTeam.leftCourtPlayer, teamId: leftId, courtSide: 'left' };
+                cellPlayers['left-bottom'] = { name: leftTeam.rightCourtPlayer, teamId: leftId, courtSide: 'right' };
+                cellPlayers['right-top'] = { name: rightTeam.rightCourtPlayer, teamId: rightId, courtSide: 'right' };
+                cellPlayers['right-bottom'] = { name: rightTeam.leftCourtPlayer, teamId: rightId, courtSide: 'left' };
+            } else {
+                const srvIsEven = srv.serviceCourt === 'right';
+                if (srv.srvTeamId === leftId) {
+                    if (srvIsEven) {
+                        cellPlayers['left-bottom'] = { name: leftTeam.singlesPlayer, teamId: leftId, courtSide: 'right' };
+                        cellPlayers['right-top'] = { name: rightTeam.singlesPlayer, teamId: rightId, courtSide: 'right' };
+                    } else {
+                        cellPlayers['left-top'] = { name: leftTeam.singlesPlayer, teamId: leftId, courtSide: 'left' };
+                        cellPlayers['right-bottom'] = { name: rightTeam.singlesPlayer, teamId: rightId, courtSide: 'left' };
+                    }
+                } else {
+                    if (srvIsEven) {
+                        cellPlayers['right-top'] = { name: rightTeam.singlesPlayer, teamId: rightId, courtSide: 'right' };
+                        cellPlayers['left-bottom'] = { name: leftTeam.singlesPlayer, teamId: leftId, courtSide: 'right' };
+                    } else {
+                        cellPlayers['right-bottom'] = { name: rightTeam.singlesPlayer, teamId: rightId, courtSide: 'left' };
+                        cellPlayers['left-top'] = { name: leftTeam.singlesPlayer, teamId: leftId, courtSide: 'left' };
+                    }
+                }
+            }
+
+            let serverCellId = null;
+            let receiverCellId = null;
+
+            ['left-top', 'left-bottom', 'right-top', 'right-bottom'].forEach(cellId => {
+                const cellEl = document.getElementById(`court-cell-${cellId}`);
+                const slotEl = document.getElementById(`slot-${cellId}`);
+                const p = cellPlayers[cellId];
+
+                cellEl.classList.remove('bg-amber-400/25', 'bg-cyan-400/20');
+
+                if (!p) {
+                    slotEl.innerHTML = '';
+                    return;
+                }
+
+                const isServer = (p.teamId === srv.srvTeamId && p.courtSide === srv.serviceCourt);
+                const isReceiver = (p.teamId === srv.rcvTeamId && p.courtSide === srv.serviceCourt);
+
+                if (isServer) {
+                    serverCellId = cellId;
+                    cellEl.classList.add('bg-amber-400/25');
+                } else if (isReceiver) {
+                    receiverCellId = cellId;
+                    cellEl.classList.add('bg-cyan-400/20');
+                }
+
+                const borderCol = p.teamId === 'A' ? 'border-sky-400' : 'border-rose-400';
+                const highlightCls = isServer ? 'server-highlight ring-2 ring-amber-400' : '';
+
+                let badgeHtml = '';
+                if (isServer) {
+                    badgeHtml = `<span class="bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">🏸 Giao cầu</span>`;
+                } else if (isReceiver) {
+                    badgeHtml = `<span class="bg-cyan-400 text-slate-950 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">🛡️ Đỡ cầu</span>`;
+                }
+
+                slotEl.innerHTML = `
+                    <div class="bg-slate-950/90 border-2 ${borderCol} ${highlightCls} px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl shadow-lg flex flex-col items-center text-center max-w-[95%]">
+                        ${badgeHtml ? `<div class="mb-1">${badgeHtml}</div>` : ''}
+                        <div class="font-extrabold text-white text-xs sm:text-sm leading-tight truncate max-w-[125px] sm:max-w-[165px]">
+                            ${p.name}
+                        </div>
+                    </div>
+                `;
+            });
+
+            const arrowCoords = {
+                'left-top': { x: 250, y: 125 },
+                'left-bottom': { x: 250, y: 375 },
+                'right-top': { x: 750, y: 125 },
+                'right-bottom': { x: 750, y: 375 }
+            };
+            const arrowLine = document.getElementById('match-serve-arrow');
+            if (serverCellId && receiverCellId) {
+                arrowLine.setAttribute('x1', arrowCoords[serverCellId].x);
+                arrowLine.setAttribute('y1', arrowCoords[serverCellId].y);
+                arrowLine.setAttribute('x2', arrowCoords[receiverCellId].x);
+                arrowLine.setAttribute('y2', arrowCoords[receiverCellId].y);
+                arrowLine.setAttribute('opacity', '0.95');
+            }
+        }
+
+        function checkSetFinished() {
+            const sA = matchState.teams.A.score;
+            const sB = matchState.teams.B.score;
+            const target = matchState.targetPoints;
+            const max = matchState.maxPoints;
+
+            let winnerId = null;
+            if ((sA >= target && sA - sB >= 2) || sA === max) {
+                winnerId = 'A';
+            } else if ((sB >= target && sB - sA >= 2) || sB === max) {
+                winnerId = 'B';
+            }
+
+            if (winnerId) {
+                const projA = matchState.setsWon.A + (winnerId === 'A' ? 1 : 0);
+                const projB = matchState.setsWon.B + (winnerId === 'B' ? 1 : 0);
+                const isMatchOver = (projA === 2 || projB === 2);
+
+                document.getElementById('end-title').textContent = isMatchOver
+                    ? '🎉 KẾT THÚC TRẬN ĐẤU!'
+                    : `KẾT THÚC SET ${matchState.currentSet}`;
+                document.getElementById('end-subtitle').textContent = `Đội ${winnerId} thắng Set ${matchState.currentSet} (${sA} - ${sB})`;
+                document.getElementById('end-note').textContent = isMatchOver
+                    ? `Tỉ số chung cuộc: Đội A ${projA} - ${projB} Đội B`
+                    : `Hai đội sẽ đổi bên sân và Đội ${winnerId} giao cầu trước ở Set ${matchState.currentSet + 1}.`;
+                document.getElementById('btn-confirm-next-set').textContent = isMatchOver
+                    ? 'Về Cài Đặt Trận Mới'
+                    : `Sang Set ${matchState.currentSet + 1} ➔`;
+
+                const modal = document.getElementById('end-set-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function undoFromEndModal() {
+            document.getElementById('end-set-modal').classList.add('hidden');
+            document.getElementById('end-set-modal').classList.remove('flex');
+            undoPoint();
+        }
+
+        function handleNextSet() {
+            const sA = matchState.teams.A.score;
+            const sB = matchState.teams.B.score;
+            const winnerId = sA > sB ? 'A' : 'B';
+
+            matchState.setsWon[winnerId] += 1;
+            matchState.setHistory.push({ set: matchState.currentSet, scoreA: sA, scoreB: sB });
+
+            document.getElementById('end-set-modal').classList.add('hidden');
+            document.getElementById('end-set-modal').classList.remove('flex');
+
+            if (matchState.setsWon.A === 2 || matchState.setsWon.B === 2) {
+                matchState.active = false;
+                document.getElementById('btn-resume-match').classList.add('hidden');
+                returnToSetup();
+                return;
+            }
+
+            matchState.currentSet += 1;
+            matchState.leftTeamId = matchState.leftTeamId === 'A' ? 'B' : 'A';
+            matchState.servingTeamId = winnerId;
+            matchState.intervalSwitchedSet = false;
+            matchState.teams.A.score = 0;
+            matchState.teams.B.score = 0;
+            matchState.history = [];
+
+            renderMatchUI(`Set ${matchState.currentSet}: Hai đội đã đổi sân • Đội ${winnerId} giao cầu trước.`);
+        }
+
+        window.onload = function () {
+            setSetupMode('doubles');
+            selectSetupSlot('left-bottom');
+            syncSetupPreview();
+        };
+    </script>
+</body>
+</html>
